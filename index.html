@@ -1,0 +1,1110 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enciclopédia Católica Jovem</title>
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/babel-standalone@6.26.0/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-b from-blue-100 via-yellow-100 to-green-100 min-h-screen">
+  <div id="root"></div>
+  <script type="text/babel">
+    // Note: Using babel-standalone for in-browser JSX transformation, suitable for development.
+    // For production, precompile JSX using a build tool like Webpack or Vite (see https://babeljs.io/docs/setup/).
+    function App() {
+      const [selectedTopic, setSelectedTopic] = React.useState(null);
+      const [selectedSaint, setSelectedSaint] = React.useState(null);
+      const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+      const [searchTerm, setSearchTerm] = React.useState('');
+
+      const topics = [
+        {
+          title: "Santos da Zueira",
+          description: "Santos que viveram a fé com alegria e leveza, como São Francisco de Assis e Santa Teresinha do Menino Jesus.",
+          details: "São Francisco de Assis (1181-1226) amava a natureza e chamava os animais de 'irmãos'. Ele fundou a Ordem Franciscana e vivia com simplicidade radical. Santa Teresinha (1873-1897) criou o 'pequeno caminho', mostrando que pequenos atos de amor podem mudar o mundo. Curiosidade: São Francisco pregava até para os pássaros, e eles escutavam!"
+        },
+        {
+          title: "O que é a Missa?",
+          description: "A Missa é o coração da fé católica, onde encontramos Jesus na Eucaristia e celebramos em comunidade.",
+          details: "A Missa tem duas partes principais: a Liturgia da Palavra (leituras bíblicas, salmo e homilia) e a Liturgia Eucarística (pão e vinho se tornam o Corpo e Sangue de Cristo). É um momento de comunhão com Deus e os irmãos. Dica: preste atenção na homilia, o padre traz reflexões práticas!"
+        },
+        {
+          title: "Como rezar o Terço?",
+          description: "O Terço é uma oração mariana que nos ajuda a meditar nos mistérios da vida de Jesus e Maria.",
+          details: "O Terço tem 5 dezenas, cada uma com 1 Pai-Nosso, 10 Ave-Marias e 1 Glória ao Pai. Medita-se nos mistérios Gozosos (segunda e sábado), Luminosos (quinta), Dolorosos (terça e sexta) ou Gloriosos (quarta e domingo). Use um terço físico ou app. Extra: o Papa João Paulo II adicionou os Mistérios Luminosos em 2002!"
+        },
+        {
+          title: "Os Sacramentos",
+          description: "Os sete sacramentos são sinais de Deus que trazem graça em momentos especiais da vida.",
+          details: "Os sacramentos são: Batismo (nascimento espiritual), Confirmação (fortalecimento na fé), Eucaristia (comunhão com Cristo), Confissão (reconciliação), Unção dos Enfermos (cura), Ordem (vocação sacerdotal) e Matrimônio (união no amor). Curiosidade: a Confissão é como um 'reset' espiritual!"
+        },
+        {
+          title: "A Bíblia Explicada",
+          description: "A Bíblia é a Palavra de Deus, mas às vezes parece complicada. Vamos simplificar!",
+          details: "A Bíblia tem o Antigo Testamento (antes de Jesus, com histórias como Moisés e Davi) e o Novo Testamento (vida de Jesus e primeiros cristãos). São 73 livros! Comece pelos Evangelhos (Mateus, Marcos, Lucas e João). Dica: anote o que te toca enquanto lê!"
+        },
+        {
+          title: "Sobre a Igreja Católica",
+          description: "Conheça a Igreja fundada por Jesus, com mais de 2 mil anos de história e missão!",
+          details: [
+            {
+              subtitle: "A Igreja Católica",
+              content: `A Igreja Católica é a comunidade fundada por Jesus Cristo, guiada pelo Espírito Santo. Aqui estão 10+ fatos úteis para entender melhor:
+1. **Fundação**: Jesus fundou a Igreja em São Pedro (Mateus 16:18), cerca de 33 d.C. É a instituição religiosa mais antiga do mundo! *Dica*: Leia Mateus 16 para ver como tudo começou.
+2. **Papa**: O Papa é o sucessor de Pedro e líder da Igreja. O Papa Francisco, desde 2013, é o 266º papa. *Curiosidade*: Ele é o primeiro papa da América Latina!
+3. **Dogmas**: São verdades de fé, como a Santíssima Trindade e a Imaculada Conceição. Eles ajudam a entender Deus. *Dica*: Pesquise o Catecismo da Igreja Católica para aprender mais.
+4. **Missão**: A Igreja existe para evangelizar, ou seja, espalhar a mensagem de Jesus. Isso inclui caridade, educação e missões. *Curiosidade*: A Igreja mantém milhões de escolas e hospitais no mundo!
+5. **Vaticano**: A sede da Igreja é o Vaticano, um país independente em Roma. É o menor país do mundo! *Dica*: Visite virtualmente a Basílica de São Pedro online.
+6. **Sacramentos**: Além dos sete sacramentos, eles são canais de graça divina. O Batismo é a porta de entrada! *Curiosidade*: Todo católico é chamado a viver os sacramentos.
+7. **Comunidades**: A Igreja tem paróquias, dioceses e ordens religiosas (como franciscanos e jesuítas). Cada uma ajuda na missão. *Dica*: Conheça a história da sua paróquia!
+8. **Liturgia**: É a forma oficial de culto, como a Missa e o Ofício Divino. A liturgia une o céu e a terra. *Curiosidade*: O calendário litúrgico tem festas como Natal e Páscoa.
+9. **Caridade**: A Igreja é líder em obras sociais, como a Cáritas, ajudando os pobres em todo o mundo. *Dica*: Participe de ações solidárias na sua comunidade!
+10. **Ecumenismo**: A Igreja busca diálogo com outras religiões para promover paz e unidade. *Curiosidade*: O Papa João Paulo II se reuniu com líderes de várias religiões em Assis.
+11. **Jovens**: A Igreja ama os jovens! A Jornada Mundial da Juventude (JMJ) reúne milhões para celebrar a fé. *Dica*: A próxima JMJ será em 2027, em Seul!
+12. **Santos e Maria**: Os santos são amigos no céu que intercedem por nós. Maria, a Mãe de Jesus, é a maior intercessora. *Curiosidade*: O Rosário é uma forma de pedir a ajuda de Maria!`
+            },
+            {
+              subtitle: "História de Jesus",
+              content: "Jesus Cristo é o Filho de Deus, a segunda pessoa da Santíssima Trindade. Nasceu em Belém (cerca de 4-6 a.C.) de Maria, viveu em Nazaré e começou seu ministério aos 30 anos. Pregava o Reino de Deus, curava doentes e fazia milagres, como transformar água em vinho (João 2). Foi crucificado em Jerusalém (cerca de 33 d.C.), ressuscitou no terceiro dia e subiu aos céus. Ele é o Salvador da humanidade! *Dica*: Leia o Evangelho de João para conhecer Jesus de perto! *Curiosidade*: O nome 'Cristo' significa 'ungido' em grego."
+            },
+            {
+              subtitle: "História de Maria",
+              content: "Maria é a Mãe de Jesus e Mãe de Deus, escolhida para trazer o Salvador ao mundo. Nascida em Nazaré (século I a.C.), foi concebida sem pecado (Imaculada Conceição). Aceitou ser mãe de Jesus no Anúncio do Anjo Gabriel (Lucas 1:26-38). Esteve ao pé da cruz e foi assunta ao céu. É nossa maior intercessora! *Dica*: Reze o 'Ave-Maria' para se conectar com ela. *Curiosidade*: Maria é chamada 'Theotokos' (Mãe de Deus) desde o Concílio de Éfeso (431)."
+            },
+            {
+              subtitle: "Vocações",
+              content: "Vocação é o chamado de Deus para cada pessoa. Há quatro principais: 1) **Matrimônio**: Viver o amor em família, como São José e Maria. 2) **Sacerdócio**: Ser padre, guiando a Igreja, como São João Vianney. 3) **Vida Religiosa**: Ser freira ou monge, como Santa Clara. 4) **Leigos Consagrados**: Viver para Deus no mundo. Todos são chamados a servir! *Dica*: Faça o exame de consciência para descobrir sua vocação. *Curiosidade*: O Papa Francisco incentiva jovens a 'ouvir o chamado'!"
+            },
+            {
+              subtitle: "Calendário Litúrgico Anual",
+              content: "O calendário litúrgico organiza o ano da Igreja em tempos especiais: **Advento** (prepara o Natal), **Natal** (celebra o nascimento de Jesus), **Quaresma** (40 dias de penitência antes da Páscoa), **Páscoa** (celebra a Ressurreição), **Tempo Comum** (foco na vida de Jesus). Cada tempo tem cores litúrgicas (roxo, branco, verde). *Dica*: Siga o calendário na sua paróquia para viver cada tempo! *Curiosidade*: A Páscoa define o ano, mudando de data com base na lua cheia."
+            },
+            {
+              subtitle: "Celebrações Mais Importantes",
+              content: "As maiores festas são: 1) **Páscoa**: Ressurreição de Jesus, o maior evento da fé. 2) **Natal**: Nascimento de Cristo, 25 de dezembro. 3) **Pentecostes**: Descida do Espírito Santo. 4) **Assunção de Maria** (15 de agosto): Maria elevada ao céu. 5) **Todos os Santos** (1º de novembro): Honra todos os santos. *Dica*: Participe dessas missas para crescer na fé! *Curiosidade*: A Páscoa é tão importante que dura 50 dias até Pentecostes!"
+            },
+            {
+              subtitle: "Os Dez Mandamentos",
+              content: `Deus deu os Dez Mandamentos a Moisés (Êxodo 20) para guiar a vida moral:
+1. **Amar a Deus acima de tudo**: Coloque Deus em primeiro lugar. *Explicação*: Evite ídolos ou prioridades acima de Deus.
+2. **Não usar o nome de Deus em vão**: Respeite o nome de Deus. *Explicação*: Evite jurar ou usar Deus em brincadeiras.
+3. **Guardar domingos e festas**: Participe da Missa aos domingos. *Explicação*: É um dia para Deus e descanso.
+4. **Honrar pai e mãe**: Respeite seus pais e idosos. *Explicação*: Inclui obediência e cuidado.
+5. **Não matar**: Valorize a vida humana. *Explicação*: Evite violência e promova a paz.
+6. **Não pecar contra a castidade**: Viva a pureza no corpo e coração. *Explicação*: Respeite o corpo como templo de Deus.
+7. **Não roubar**: Respeite os bens dos outros. *Explicação*: Seja justo e generoso.
+8. **Não mentir**: Fale a verdade sempre. *Explicação*: Evite fofocas e enganos.
+9. **Não desejar a mulher ou marido do próximo**: Respeite relacionamentos. *Explicação*: Evite ciúmes ou pensamentos impuros.
+10. **Não cobiçar os bens alheios**: Seja contente com o que tem. *Explicação*: Evite inveja e viva com gratidão.
+*Dica*: Reflita sobre os mandamentos na Confissão! *Curiosidade*: Jesus resumiu os mandamentos em amar a Deus e ao próximo (Mateus 22:37-40).`
+            },
+            {
+              subtitle: "Milagres Eucarísticos",
+              content: `Milagres eucarísticos são sinais da presença real de Jesus na Eucaristia. Exemplos:
+1. **Milagre de Lanciano (século VIII, Itália)**: Hóstia transformada em carne e vinho em sangue, ainda preservados. *Imagem*: Veja em http://www.miracolieucaristici.org (substitua por 'lanciano.jpg' ao hospedar).
+2. **Milagre de Bolsena (1263, Itália)**: Hóstia sangrou durante a Missa, inspirando a festa de Corpus Christi. *Imagem*: Busque em https://www.vaticannews.va (substitua por 'bolsena.jpg').
+3. **Milagre de Buenos Aires (1996, Argentina)**: Hóstia transformada em tecido cardíaco, confirmado por cientistas. *Imagem*: Veja em http://www.therealpresence.org (substitua por 'buenosaires.jpg').
+*Dica*: Visite uma capela de adoração eucarística para rezar! *Curiosidade*: Beato Carlo Acutis catalogou esses milagres em um site!`
+            }
+          ]
+        }
+      ];
+
+      const saints = [
+        {
+          name: "São Francisco de Assis",
+          birth: "1181 ou 1182, Assis, Itália",
+          death: "3 de outubro de 1226, Assis, Itália",
+          canonization: "16 de julho de 1228, por Papa Gregório IX",
+          miracles: "Curas, estigmatização (chagas de Cristo). Pregou a pássaros, que o escutaram em silêncio.",
+          history: "Nascido em família rica, Francisco abandonou tudo após uma visão de Cristo. Fundou a Ordem Franciscana, vivendo em pobreza e amando a natureza. Criou o primeiro presépio em 1223. É padroeiro da ecologia."
+        },
+        {
+          name: "Santa Teresinha do Menino Jesus",
+          birth: "2 de janeiro de 1873, Alençon, França",
+          death: "30 de setembro de 1897, Lisieux, França",
+          canonization: "17 de maio de 1925, por Papa Pio XI",
+          miracles: "Curas, como a de uma freira com tuberculose. Suas 'chuvas de rosas' são graças obtidas por intercessão.",
+          history: "Teresa Martin entrou no Carmelo aos 15 anos e criou o 'pequeno caminho' de santidade por pequenos atos de amor. Suas memórias, 'História de uma Alma', inspiram milhões. É padroeira das missões."
+        },
+        {
+          name: "Santo Antônio de Pádua",
+          birth: "15 de agosto de 1195, Lisboa, Portugal",
+          death: "13 de junho de 1231, Pádua, Itália",
+          canonization: "30 de maio de 1232, por Papa Gregório IX",
+          miracles: "53 milagres, incluindo curas e ressurreição de uma menina afogada. Ajuda a encontrar objetos perdidos.",
+          history: "Frade franciscano, Antônio era teólogo e pregador. Canonizado em menos de um ano, é conhecido como 'santo casamenteiro' por ajudar jovens a casar."
+        },
+        {
+          name: "Santa Rita de Cássia",
+          birth: "1381, Roccaporena, Itália",
+          death: "22 de maio de 1457, Cássia, Itália",
+          canonization: "24 de maio de 1900, por Papa Leão XIII",
+          miracles: "Curas, como a de uma mulher com ferida incurável. Um espinho da coroa de Cristo causou uma ferida mística em sua testa.",
+          history: "Rita enfrentou um casamento difícil e a morte dos filhos. Como freira agostiniana, tornou-se a 'santa dos impossíveis' por sua paciência e oração."
+        },
+        {
+          name: "São João Bosco",
+          birth: "16 de agosto de 1815, Castelnuovo, Itália",
+          death: "31 de janeiro de 1888, Turim, Itália",
+          canonization: "1 de abril de 1934, por Papa Pio XI",
+          miracles: "Curas, como a de um jovem com doença grave. Salvou crianças em perigo por intercessão.",
+          history: "Fundador dos Salesianos, João Bosco educava jovens pobres com amor e alegria. Usava malabarismos para atrair jovens à Igreja. É padroeiro dos jovens."
+        },
+        {
+          name: "Beato Carlo Acutis",
+          birth: "3 de maio de 1991, Londres, Reino Unido",
+          death: "12 de outubro de 2006, Monza, Itália",
+          canonization: "Beatificado em 10 de outubro de 2020, por Papa Francisco",
+          miracles: "Cura de um menino brasileiro com uma doença pancreática rara após tocar uma relíquia de Carlo.",
+          history: "Conhecido como o 'santo da internet', Carlo usava a tecnologia para evangelizar, criando sites sobre milagres eucarísticos. Morreu de leucemia aos 15 anos."
+        },
+        {
+          name: "São João Paulo II",
+          birth: "18 de maio de 1920, Wadowice, Polônia",
+          death: "2 de abril de 2005, Vaticano",
+          canonization: "27 de abril de 2014, por Papa Francisco",
+          miracles: "Cura de uma mulher com Parkinson e de uma freira com uma doença incurável.",
+          history: "Papa por 27 anos, João Paulo II promoveu a paz e a juventude (criou a JMJ). Viajou o mundo e sobreviveu a um atentado em 1981."
+        },
+        {
+          name: "Santa Teresa de Calcutá",
+          birth: "26 de agosto de 1910, Skopje, Macedônia",
+          death: "5 de setembro de 1997, Calcutá, Índia",
+          canonization: "4 de setembro de 2016, por Papa Francisco",
+          miracles: "Cura de um homem com um tumor cerebral e de uma mulher com câncer abdominal.",
+          history: "Fundou as Missionárias da Caridade, dedicando-se aos mais pobres. Recebeu o Nobel da Paz em 1979 por seu trabalho humanitário."
+        },
+        {
+          name: "São José",
+          birth: "Século I a.C., Belém, Israel (data incerta)",
+          death: "Século I d.C., Nazaré, Israel (data incerta)",
+          canonization: "Venerado desde os primeiros séculos, declarado patrono da Igreja em 1870 por Pio IX",
+          miracles: "Intercessões em causas de trabalho e moradia. Tradicionalmente associado a graças familiares.",
+          history: "Esposo de Maria e pai adotivo de Jesus, José era carpinteiro e modelo de humildade. É padroeiro dos trabalhadores e das famílias."
+        },
+        {
+          name: "Santa Faustina Kowalska",
+          birth: "25 de agosto de 1905, Głogowiec, Polônia",
+          death: "5 de outubro de 1938, Cracóvia, Polônia",
+          canonization: "30 de abril de 2000, por João Paulo II",
+          miracles: "Cura de um sacerdote com uma doença cardíaca e outras graças relacionadas à Divina Misericórdia.",
+          history: "Apóstola da Divina Misericórdia, Faustina teve visões de Jesus e escreveu o 'Diário', promovendo a devoção à Misericórdia."
+        },
+        {
+          name: "São Pedro",
+          birth: "Século I, Betsaida, Israel",
+          death: "Cerca de 67 d.C., Roma, Itália",
+          canonization: "Venerado desde o século I",
+          miracles: "Curas e ressurreição de Tabita (Atos 9:36-42).",
+          history: "Primeiro Papa e apóstolo de Jesus, Pedro foi crucificado de cabeça para baixo. É a 'rocha' sobre a qual Cristo fundou a Igreja."
+        },
+        {
+          name: "São Paulo",
+          birth: "Cerca de 5 d.C., Tarso, Turquia",
+          death: "Cerca de 67 d.C., Roma, Itália",
+          canonization: "Venerado desde o século I",
+          miracles: "Curas e milagres durante suas missões, como em Atos 19:11-12.",
+          history: "Convertido após uma visão de Cristo, Paulo evangelizou gentios e escreveu epístolas fundamentais do Novo Testamento."
+        },
+        {
+          name: "Santa Maria Goretti",
+          birth: "16 de outubro de 1890, Corinaldo, Itália",
+          death: "6 de julho de 1902, Nettuno, Itália",
+          canonization: "24 de junho de 1950, por Papa Pio XII",
+          miracles: "Cura de uma mulher com câncer e conversão de seu agressor.",
+          history: "Mártir da pureza, Maria morreu aos 11 anos defendendo sua castidade. Perdoou seu agressor antes de morrer."
+        },
+        {
+          name: "São Domingos de Gusmão",
+          birth: "8 de agosto de 1170, Caleruega, Espanha",
+          death: "6 de agosto de 1221, Bolonha, Itália",
+          canonization: "13 de julho de 1234, por Papa Gregório IX",
+          miracles: "Curas e livramentos de perigos durante sua pregação.",
+          history: "Fundador da Ordem dos Pregadores (Dominicanos), Domingos combateu heresias e promoveu o Rosário."
+        },
+        {
+          name: "Santa Catarina de Siena",
+          birth: "25 de março de 1347, Siena, Itália",
+          death: "29 de abril de 1380, Roma, Itália",
+          canonization: "29 de junho de 1461, por Papa Pio II",
+          miracles: "Curas e visões místicas, como a estigmatização invisível.",
+          history: "Doutora da Igreja, Catarina aconselhou papas e promoveu a paz. Sua vida mística inspirou muitos."
+        },
+        {
+          name: "São Tomás de Aquino",
+          birth: "1225, Roccasecca, Itália",
+          death: "7 de março de 1274, Fossanova, Itália",
+          canonization: "18 de julho de 1323, por Papa João XXII",
+          miracles: "Curas e fenômenos místicos associados a suas relíquias.",
+          history: "Doutor da Igreja, Tomás escreveu a 'Suma Teológica', unindo fé e razão. É padroeiro dos estudantes."
+        },
+        {
+          name: "Santa Clara de Assis",
+          birth: "16 de julho de 1194, Assis, Itália",
+          death: "11 de agosto de 1253, Assis, Itália",
+          canonization: "26 de setembro de 1255, por Papa Alexandre IV",
+          miracles: "Proteção de Assis contra invasores com a Eucaristia.",
+          history: "Fundadora das Clarissas, Clara seguiu Francisco em pobreza e oração. É padroeira da televisão."
+        },
+        {
+          name: "São Bento de Núrsia",
+          birth: "480, Núrsia, Itália",
+          death: "21 de março de 547, Monte Cassino, Itália",
+          canonization: "Venerado desde o século VI, canonizado em 1220 por Honório III",
+          miracles: "Curas e proteção contra venenos, associada à Medalha de São Bento.",
+          history: "Fundador do monaquismo ocidental, Bento escreveu a Regra que guia mosteiros até hoje."
+        },
+        {
+          name: "Santa Escolástica",
+          birth: "480, Núrsia, Itália",
+          death: "10 de fevereiro de 543, Monte Cassino, Itália",
+          canonization: "Venerada desde o século VI",
+          miracles: "Uma tempestade milagrosa permitiu que ela passasse mais tempo com Bento, seu irmão.",
+          history: "Irmã de São Bento, fundou um convento e viveu para a oração. É padroeira das monjas beneditinas."
+        },
+        {
+          name: "São Bernardo de Claraval",
+          birth: "1090, Fontaine-lès-Dijon, França",
+          death: "20 de agosto de 1153, Claraval, França",
+          canonization: "18 de janeiro de 1174, por Papa Alexandre III",
+          miracles: "Curas e conversões durante suas pregações.",
+          history: "Monge cisterciense, Bernardo influenciou a Igreja e pregou a Segunda Cruzada. É doutor da Igreja."
+        },
+        {
+          name: "São Francisco Xavier",
+          birth: "7 de abril de 1506, Xavier, Espanha",
+          death: "3 de dezembro de 1552, Ilha de Sancian, China",
+          canonization: "12 de março de 1622, por Papa Gregório XV",
+          miracles: "Curas e ressurreições durante suas missões na Ásia.",
+          history: "Jesuíta missionário, evangelizou a Índia, Japão e China. É padroeiro das missões."
+        },
+        {
+          name: "Santa Inês",
+          birth: "291, Roma, Itália",
+          death: "304, Roma, Itália",
+          canonization: "Venerada desde o século IV",
+          miracles: "Curas e proteção de jovens em perigo.",
+          history: "Mártir aos 13 anos, Inês morreu defendendo sua virgindade. É padroeira da castidade."
+        },
+        {
+          name: "São Sebastião",
+          birth: "256, Narbona, França",
+          death: "288, Roma, Itália",
+          canonization: "Venerada desde o século IV",
+          miracles: "Curas durante pragas, associado à sua intercessão.",
+          history: "Soldado romano, foi martirizado por flechas por sua fé. É padroeiro contra epidemias."
+        },
+        {
+          name: "Santa Luzia",
+          birth: "283, Siracusa, Itália",
+          death: "304, Siracusa, Itália",
+          canonization: "Venerada desde o século IV",
+          miracles: "Curas de problemas de visão, como a de uma mulher cega.",
+          history: "Mártir, Luzia doou seus bens aos pobres e morreu por sua fé. É padroeira dos olhos."
+        },
+        {
+          name: "São Vicente de Paulo",
+          birth: "24 de abril de 1581, Pouy, França",
+          death: "27 de setembro de 1660, Paris, França",
+          canonization: "16 de junho de 1737, por Papa Clemente XII",
+          miracles: "Curas e graças para os pobres.",
+          history: "Fundador das Filhas da Caridade, dedicou-se aos pobres e doentes. É padroeiro das obras de caridade."
+        },
+        {
+          name: "Santa Joana d’Arc",
+          birth: "6 de janeiro de 1412, Domrémy, França",
+          death: "30 de maio de 1431, Rouen, França",
+          canonization: "16 de maio de 1920, por Papa Bento XV",
+          miracles: "Cura de uma freira com tuberculose e outras graças.",
+          history: "Liderou a França na Guerra dos Cem Anos, guiada por visões. Foi queimada como herege, mas depois reabilitada."
+        },
+        {
+          name: "São Luís Gonzaga",
+          birth: "9 de março de 1568, Castiglione, Itália",
+          death: "21 de junho de 1591, Roma, Itália",
+          canonization: "31 de dezembro de 1726, por Papa Bento XIII",
+          miracles: "Curas durante a peste em Roma.",
+          history: "Jesuíta, renunciou à nobreza para servir os doentes. É padroeiro da juventude."
+        },
+        {
+          name: "Santa Rosa de Lima",
+          birth: "20 de abril de 1586, Lima, Peru",
+          death: "24 de agosto de 1617, Lima, Peru",
+          canonization: "12 de abril de 1671, por Papa Clemente X",
+          miracles: "Curas e proteção de Lima contra desastres.",
+          history: "Primeira santa das Américas, viveu em penitência e ajudou os pobres. É padroeira da América Latina."
+        },
+        {
+          name: "São Martinho de Porres",
+          birth: "9 de dezembro de 1579, Lima, Peru",
+          death: "3 de novembro de 1639, Lima, Peru",
+          canonization: "6 de maio de 1962, por Papa João XXIII",
+          miracles: "Curas e bilocações (estar em dois lugares ao mesmo tempo).",
+          history: "Frade dominicano, conhecido por sua caridade e dons místicos. É padroeiro da justiça social."
+        },
+        {
+          name: "Santa Dulce dos Pobres",
+          birth: "26 de maio de 1914, Salvador, Brasil",
+          death: "13 de março de 1992, Salvador, Brasil",
+          canonization: "13 de outubro de 2019, por Papa Francisco",
+          miracles: "Cura de um homem cego e outra de um paciente com complicações pós-cirúrgicas.",
+          history: "Primeira santa brasileira, fundou as Obras Sociais Irmã Dulce, ajudando os pobres e doentes."
+        },
+        {
+          name: "São Frei Galvão",
+          birth: "1739, Guaratinguetá, Brasil",
+          death: "23 de dezembro de 1822, São Paulo, Brasil",
+          canonization: "11 de maio de 2007, por Papa Bento XVI",
+          miracles: "Cura de uma mulher com complicações no parto e outra com cálculos renais.",
+          history: "Primeiro santo brasileiro, fundou o Mosteiro da Luz e distribuía 'pílulas' de oração. É padroeiro da construção civil."
+        },
+        {
+          name: "São Patrício",
+          birth: "Cerca de 387, Britannia (atual Reino Unido)",
+          death: "17 de março de 461, Irlanda",
+          canonization: "Venerado desde o século V",
+          miracles: "Expulsão das cobras da Irlanda (lendária) e curas.",
+          history: "Missionário que converteu a Irlanda ao cristianismo. Usava o trevo para explicar a Santíssima Trindade."
+        },
+        {
+          name: "Santa Brígida da Irlanda",
+          birth: "Cerca de 451, Faughart, Irlanda",
+          death: "1 de fevereiro de 525, Kildare, Irlanda",
+          canonization: "Venerada desde o século VI",
+          miracles: "Curas e multiplicação de alimentos para os pobres.",
+          history: "Fundou mosteiros e ajudou os necessitados. É padroeira da Irlanda e das parteiras."
+        },
+        {
+          name: "São Tomás More",
+          birth: "7 de fevereiro de 1478, Londres, Inglaterra",
+          death: "6 de julho de 1535, Londres, Inglaterra",
+          canonization: "19 de maio de 1935, por Papa Pio XI",
+          miracles: "Curas atribuídas à sua intercessão.",
+          history: "Chanceler da Inglaterra, recusou negar a fé católica e foi martirizado. É padroeiro dos advogados."
+        },
+        {
+          name: "Santa Teresa de Ávila",
+          birth: "28 de março de 1515, Ávila, Espanha",
+          death: "4 de outubro de 1582, Alba de Tormes, Espanha",
+          canonization: "12 de março de 1622, por Papa Gregório XV",
+          miracles: "Curas e visões místicas, como a transverberação do coração.",
+          history: "Doutora da Igreja, reformou a Ordem do Carmo e escreveu sobre mística. É padroeira dos escritores."
+        },
+        {
+          name: "São João da Cruz",
+          birth: "24 de junho de 1542, Fontiveros, Espanha",
+          death: "14 de dezembro de 1591, Úbeda, Espanha",
+          canonization: "27 de dezembro de 1726, por Papa Bento XIII",
+          miracles: "Curas e fenômenos místicos durante sua vida.",
+          history: "Reformador do Carmelo com Teresa de Ávila, escreveu poesia mística como 'Noite Escura'. É doutor da Igreja."
+        },
+        {
+          name: "Santa Bernadette Soubirous",
+          birth: "7 de janeiro de 1844, Lourdes, França",
+          death: "16 de abril de 1879, Nevers, França",
+          canonization: "8 de dezembro de 1933, por Papa Pio XI",
+          miracles: "Curas em Lourdes atribuídas à sua intercessão.",
+          history: "Viu a Virgem Maria em Lourdes aos 14 anos. Suas visões levaram à criação do santuário de Lourdes."
+        },
+        {
+          name: "São Maximiliano Kolbe",
+          birth: "8 de janeiro de 1894, Zduńska Wola, Polônia",
+          death: "14 de agosto de 1941, Auschwitz, Polônia",
+          canonization: "10 de outubro de 1982, por Papa João Paulo II",
+          miracles: "Cura de uma mulher com tuberculose e outras graças.",
+          history: "Sacerdote franciscano, morreu em Auschwitz oferecendo sua vida por outro prisioneiro. É padroeiro dos jornalistas."
+        },
+        {
+          name: "Santa Elizabeth Ann Seton",
+          birth: "28 de agosto de 1774, Nova York, EUA",
+          death: "4 de janeiro de 1821, Emmitsburg, EUA",
+          canonization: "14 de setembro de 1975, por Papa Paulo VI",
+          miracles: "Cura de um homem com leucemia e outras graças.",
+          history: "Primeira santa nascida nos EUA, fundou as Irmãs da Caridade e escolas católicas."
+        },
+        {
+          name: "São Damião de Molokai",
+          birth: "3 de janeiro de 1840, Tremelo, Bélgica",
+          death: "15 de abril de 1889, Molokai, Havaí",
+          canonization: "11 de outubro de 2009, por Papa Bento XVI",
+          miracles: "Cura de uma mulher com câncer e outras graças.",
+          history: "Missionário que cuidou de leprosos em Molokai, contraindo a doença. É padroeiro dos leprosos."
+        },
+        {
+          name: "Santa Kateri Tekakwitha",
+          birth: "1656, Ossernenon, atual EUA",
+          death: "17 de abril de 1680, Kahnawake, Canadá",
+          canonization: "21 de outubro de 2012, por Papa Bento XVI",
+          miracles: "Cura de um menino com uma infecção grave.",
+          history: "Primeira santa indígena da América do Norte, conhecida como 'Lírio dos Mohawks'."
+        },
+        {
+          name: "São Cristóvão",
+          birth: "Século III, local incerto",
+          death: "Cerca de 251, Ásia Menor",
+          canonization: "Venerado desde o século IV",
+          miracles: "Proteção de viajantes em perigos.",
+          history: "Mártir, lendariamente carregou o Menino Jesus através de um rio. É padroeiro dos motoristas."
+        },
+        {
+          name: "Santa Ágata",
+          birth: "Cerca de 231, Catânia, Itália",
+          death: "Cerca de 251, Catânia, Itália",
+          canonization: "Venerada desde o século IV",
+          miracles: "Curas de doenças no peito e proteção contra vulcões.",
+          history: "Mártir, morreu defendendo sua castidade. É padroeira de Catânia e das enfermeiras."
+        },
+        {
+          name: "Santa Cecília",
+          birth: "Século II, Roma, Itália",
+          death: "Cerca de 230, Roma, Itália",
+          canonization: "Venerada desde o século IV",
+          miracles: "Curas e proteção de músicos.",
+          history: "Mártir, converteu seu esposo e morreu cantando a Deus. É padroeira dos músicos."
+        },
+        {
+          name: "São Jorge",
+          birth: "Cerca de 275, Capadócia, Turquia",
+          death: "23 de abril de 303, Nicomédia, Turquia",
+          canonization: "Venerado desde o século IV",
+          miracles: "Proteção em batalhas e curas.",
+          history: "Soldado romano, martirizado por sua fé. Lendariamente matou um dragão. É padroeiro dos soldados."
+        },
+        {
+          name: "São Lucas",
+          birth: "Século I, Antioquia, Síria",
+          death: "Cerca de 84, Beócia, Grécia",
+          canonization: "Venerado desde o século I",
+          miracles: "Curas atribuídas à sua intercessão como médico.",
+          history: "Autor do Evangelho de Lucas e Atos dos Apóstolos. É padroeiro dos médicos."
+        },
+        {
+          name: "São Mateus",
+          birth: "Século I, Capernaum, Israel",
+          death: "Cerca de 65, Etiópia (tradição)",
+          canonization: "Venerado desde o século I",
+          miracles: "Curas e conversões durante suas missões.",
+          history: "Apóstolo e evangelista, escreveu o Evangelho de Mateus. É padroeiro dos contadores."
+        },
+        {
+          name: "Santa Mônica",
+          birth: "331, Tagaste, Argélia",
+          death: "387, Óstia, Itália",
+          canonization: "Venerada desde o século V",
+          miracles: "Cura de doentes e conversão de seu filho Agostinho.",
+          history: "Mãe de Santo Agostinho, rezou por sua conversão por anos. É padroeira das mães."
+        },
+        {
+          name: "Santo Agostinho",
+          birth: "13 de novembro de 354, Tagaste, Argélia",
+          death: "28 de agosto de 430, Hipona, Argélia",
+          canonization: "Venerado desde o século V",
+          miracles: "Curas e conversões atribuídas à sua intercessão.",
+          history: "Doutor da Igreja, escreveu 'Confissões' e 'Cidade de Deus'. É padroeiro dos teólogos."
+        },
+        {
+          name: "São Gregório Magno",
+          birth: "Cerca de 540, Roma, Itália",
+          death: "12 de março de 604, Roma, Itália",
+          canonization: "Venerado desde o século VII",
+          miracles: "Curas e proteção durante pragas.",
+          history: "Papa e doutor da Igreja, reformou a liturgia e promoveu o canto gregoriano."
+        },
+        {
+          name: "Santa Hildegarda de Bingen",
+          birth: "1098, Bermersheim, Alemanha",
+          death: "17 de setembro de 1179, Bingen, Alemanha",
+          canonization: "10 de maio de 2012, por Papa Bento XVI (canonização equipolente)",
+          miracles: "Curas e visões proféticas.",
+          history: "Mística e doutora da Igreja, compôs música e escreveu sobre teologia e ciência."
+        },
+        {
+          name: "São João Crisóstomo",
+          birth: "Cerca de 347, Antioquia, Síria",
+          death: "14 de setembro de 407, Comana, Turquia",
+          canonization: "Venerado desde o século V",
+          miracles: "Curas e conversões por suas pregações.",
+          history: "Doutor da Igreja, conhecido como 'Boca de Ouro' por sua eloquência. É padroeiro dos pregadores."
+        },
+        {
+          name: "Santa Perpétua",
+          birth: "Cerca de 181, Cartago, Tunísia",
+          death: "7 de março de 203, Cartago, Tunísia",
+          canonization: "Venerada desde o século III",
+          miracles: "Curas e visões durante seu martírio.",
+          history: "Mártir, escreveu um diário sobre sua prisão e martírio. É padroeira das mães."
+        },
+        {
+          name: "Santa Felicidade",
+          birth: "Cerca de 180, Cartago, Tunísia",
+          death: "7 de março de 203, Cartago, Tunísia",
+          canonization: "Venerada desde o século III",
+          miracles: "Curas e proteção durante seu martírio.",
+          history: "Mártir, morreu com Perpétua por sua fé. É padroeira das viúvas."
+        },
+        {
+          name: "São Justino Mártir",
+          birth: "Cerca de 100, Nablus, Palestina",
+          death: "Cerca de 165, Roma, Itália",
+          canonization: "Venerado desde o século II",
+          miracles: "Curas e conversões por sua apologética.",
+          history: "Filósofo convertido, defendeu a fé cristã. É padroeiro dos apologistas."
+        },
+        {
+          name: "São Cipriano de Cartago",
+          birth: "Cerca de 200, Cartago, Tunísia",
+          death: "14 de setembro de 258, Cartago, Tunísia",
+          canonization: "Venerado desde o século III",
+          miracles: "Curas e proteção durante perseguições.",
+          history: "Bispo e mártir, escreveu sobre a unidade da Igreja. É padroeiro dos teólogos."
+        },
+        {
+          name: "São Basílio Magno",
+          birth: "Cerca de 329, Cesareia, Turquia",
+          death: "1 de janeiro de 379, Cesareia, Turquia",
+          canonization: "Venerado desde o século IV",
+          miracles: "Curas e milagres durante sua vida episcopal.",
+          history: "Doutor da Igreja, defendeu a Trindade e fundou mosteiros. É padroeiro dos monges."
+        },
+        {
+          name: "São Gregório Nazianzeno",
+          birth: "Cerca de 329, Arianzus, Turquia",
+          death: "25 de janeiro de 390, Arianzus, Turquia",
+          canonization: "Venerado desde o século IV",
+          miracles: "Curas e conversões por suas pregações.",
+          history: "Doutor da Igreja, conhecido por seus sermões teológicos sobre a Trindade."
+        },
+        {
+          name: "São Ambrósio",
+          birth: "Cerca de 340, Tréveris, Alemanha",
+          death: "4 de abril de 397, Milão, Itália",
+          canonization: "Venerado desde o século IV",
+          miracles: "Curas e conversões, incluindo a de Agostinho.",
+          history: "Bispo de Milão, doutor da Igreja, influenciou a conversão de Santo Agostinho."
+        },
+        {
+          name: "Santa Catarina de Alexandria",
+          birth: "Cerca de 287, Alexandria, Egito",
+          death: "Cerca de 305, Alexandria, Egito",
+          canonization: "Venerada desde o século IV",
+          miracles: "Curas e proteção de estudantes.",
+          history: "Mártir, defendeu a fé contra filósofos pagãos. É padroeira dos filósofos."
+        },
+        {
+          name: "São Cirilo de Alexandria",
+          birth: "Cerca de 376, Alexandria, Egito",
+          death: "27 de junho de 444, Alexandria, Egito",
+          canonization: "Venerado desde o século V",
+          miracles: "Curas e defesa da fé mariana.",
+          history: "Doutor da Igreja, defendeu a Virgem Maria como Mãe de Deus no Concílio de Éfeso."
+        },
+        {
+          name: "São Leão Magno",
+          birth: "Cerca de 400, Toscana, Itália",
+          death: "10 de novembro de 461, Roma, Itália",
+          canonization: "Venerado desde o século V",
+          miracles: "Proteção de Roma contra invasores.",
+          history: "Papa e doutor da Igreja, convenceu Átila a não invadir Roma."
+        },
+        {
+          name: "Santa Margarida da Escócia",
+          birth: "Cerca de 1045, Hungria",
+          death: "16 de novembro de 1093, Edimburgo, Escócia",
+          canonization: "1250, por Papa Inocêncio IV",
+          miracles: "Curas e graças para os pobres.",
+          history: "Rainha da Escócia, promoveu a caridade e a educação. É padroeira das rainhas."
+        },
+        {
+          name: "São Bruno",
+          birth: "Cerca de 1030, Colônia, Alemanha",
+          death: "6 de outubro de 1101, Serra San Bruno, Itália",
+          canonization: "Canonização equipolente em 1623, por Papa Gregório XV",
+          miracles: "Curas e visões místicas.",
+          history: "Fundador dos Cartuxos, viveu como eremita em profunda oração."
+        },
+        {
+          name: "Santa Isabel de Hungria",
+          birth: "7 de julho de 1207, Sárospatak, Hungria",
+          death: "17 de novembro de 1231, Marburgo, Alemanha",
+          canonization: "27 de maio de 1235, por Papa Gregório IX",
+          miracles: "Multiplicação de pão para os pobres.",
+          history: "Princesa que dedicou sua vida aos pobres, fundando hospitais. É padroeira das viúvas."
+        },
+        {
+          name: "São Bonifácio",
+          birth: "Cerca de 675, Wessex, Inglaterra",
+          death: "5 de junho de 754, Dokkum, Países Baixos",
+          canonization: "Venerado desde o século VIII",
+          miracles: "Curas e conversões na Alemanha.",
+          history: "Missionário, evangelizou a Alemanha e é chamado 'Apóstolo dos Germanos'."
+        },
+        {
+          name: "Santa Edwiges",
+          birth: "1174, Andechs, Alemanha",
+          death: "15 de outubro de 1243, Trzebnica, Polônia",
+          canonization: "26 de março de 1267, por Papa Clemente IV",
+          miracles: "Curas e ajuda aos endividados.",
+          history: "Duquesa que ajudava os pobres e prisioneiros. É padroeira dos endividados."
+        },
+        {
+          name: "São João de Capistrano",
+          birth: "24 de junho de 1386, Capestrano, Itália",
+          death: "23 de outubro de 1456, Ilok, Croácia",
+          canonization: "16 de outubro de 1690, por Papa Alexandre VIII",
+          miracles: "Curas e vitórias em batalhas.",
+          history: "Franciscano, liderou uma cruzada contra invasores. É padroeiro dos juristas."
+        },
+        {
+          name: "Santa Gema Galgani",
+          birth: "12 de março de 1878, Lucca, Itália",
+          death: "11 de abril de 1903, Lucca, Itália",
+          canonization: "2 de maio de 1940, por Papa Pio XII",
+          miracles: "Curas e estigmatização.",
+          history: "Mística, teve visões de Jesus e recebeu os estigmas. É padroeira dos farmacêuticos."
+        },
+        {
+          name: "São Padre Pio",
+          birth: "25 de maio de 1887, Pietrelcina, Itália",
+          death: "23 de setembro de 1968, San Giovanni Rotondo, Itália",
+          canonization: "16 de junho de 2002, por Papa João Paulo II",
+          miracles: "Curas, bilocações e estigmatização.",
+          history: "Frade capuchinho, recebeu os estigmas e era conhecido por confissões profundas."
+        },
+        {
+          name: "Santa Catarina Labouré",
+          birth: "2 de maio de 1806, Fain-lès-Moutiers, França",
+          death: "31 de dezembro de 1876, Paris, França",
+          canonization: "27 de julho de 1947, por Papa Pio XII",
+          miracles: "Curas ligadas à Medalha Milagrosa.",
+          history: "Religiosa que recebeu visões da Virgem Maria, criando a Medalha Milagrosa."
+        },
+        {
+          name: "São João Vianney",
+          birth: "8 de maio de 1786, Dardilly, França",
+          death: "4 de agosto de 1859, Ars, França",
+          canonization: "31 de maio de 1925, por Papa Pio XI",
+          miracles: "Curas e conversões em confissões.",
+          history: "Cura d’Ars, transformou sua paróquia com confissões e pregações. É padroeiro dos padres."
+        },
+        {
+          name: "Santa Francisca Xavier Cabrini",
+          birth: "15 de julho de 1850, Sant’Angelo Lodigiano, Itália",
+          death: "22 de dezembro de 1917, Chicago, EUA",
+          canonization: "7 de julho de 1946, por Papa Pio XII",
+          miracles: "Curas de imigrantes doentes.",
+          history: "Missionária nos EUA, ajudou imigrantes italianos. É padroeira dos imigrantes."
+        },
+        {
+          name: "São Clemente I",
+          birth: "Século I, Roma, Itália",
+          death: "Cerca de 99, Crimeia, Ucrânia",
+          canonization: "Venerado desde o século I",
+          miracles: "Curas e milagres durante exílio.",
+          history: "Papa e mártir, escreveu uma carta aos Coríntios. É padroeiro dos marinheiros."
+        },
+        {
+          name: "Santa Bárbara",
+          birth: "Século III, Nicomédia, Turquia",
+          death: "Cerca de 306, Nicomédia, Turquia",
+          canonization: "Venerada desde o século IV",
+          miracles: "Proteção contra raios e explosões.",
+          history: "Mártir, morreu por sua fé após ser traída pelo pai. É padroeira dos engenheiros."
+        },
+        {
+          name: "São Judas Tadeu",
+          birth: "Século I, Galileia, Israel",
+          death: "Cerca de 65, Pérsia (atual Irã)",
+          canonization: "Venerado desde o século I",
+          miracles: "Curas e graças em causas difíceis.",
+          history: "Apóstolo de Jesus, escreveu a Carta de Judas. É padroeiro das causas impossíveis."
+        },
+        {
+          name: "São Rafael Arcanjo",
+          birth: "Anjo, sem data de nascimento",
+          death: "Anjo, sem data de morte",
+          canonization: "Venerado desde os primeiros séculos",
+          miracles: "Curas, como a do cego Tobit (Livro de Tobias).",
+          history: "Arcanjo que guiou Tobias. É padroeiro dos viajantes e dos doentes."
+        },
+        {
+          name: "São Miguel Arcanjo",
+          birth: "Anjo, sem data de nascimento",
+          death: "Anjo, sem data de morte",
+          canonization: "Venerado desde os primeiros séculos",
+          miracles: "Proteção contra o mal, como na batalha do Apocalipse.",
+          history: "Líder dos anjos, luta contra Satanás. É padroeiro dos policiais."
+        },
+        {
+          name: "São Gabriel Arcanjo",
+          birth: "Anjo, sem data de nascimento",
+          death: "Anjo, sem data de morte",
+          canonization: "Venerado desde os primeiros séculos",
+          miracles: "Anunciações, como a de Maria e Zacarias.",
+          history: "Mensageiro de Deus, anunciou o nascimento de Jesus. É padroeiro dos comunicadores."
+        },
+        {
+          name: "Santa Margarida Maria Alacoque",
+          birth: "22 de julho de 1647, L’Hautecour, França",
+          death: "17 de outubro de 1690, Paray-le-Monial, França",
+          canonization: "13 de maio de 1920, por Papa Bento XV",
+          miracles: "Curas ligadas ao Sagrado Coração.",
+          history: "Promoveu a devoção ao Sagrado Coração de Jesus após visões."
+        },
+        {
+          name: "São Luís Maria Grignion de Montfort",
+          birth: "31 de janeiro de 1673, Montfort-sur-Meu, França",
+          death: "28 de abril de 1716, Saint-Laurent-sur-Sèvre, França",
+          canonization: "20 de julho de 1947, por Papa Pio XII",
+          miracles: "Curas e conversões por sua intercessão.",
+          history: "Promoveu a consagração a Maria e escreveu 'Tratado da Verdadeira Devoção'."
+        },
+        {
+          name: "Santa Zita",
+          birth: "Cerca de 1212, Monsagrati, Itália",
+          death: "27 de abril de 1272, Lucca, Itália",
+          canonization: "5 de setembro de 1696, por Papa Inocêncio XII",
+          miracles: "Multiplicação de pão para os pobres.",
+          history: "Empregada doméstica, ajudava os pobres com caridade. É padroeira das empregadas."
+        },
+        {
+          name: "São Filipe Néri",
+          birth: "21 de julho de 1515, Florença, Itália",
+          death: "26 de maio de 1595, Roma, Itália",
+          canonization: "12 de março de 1622, por Papa Gregório XV",
+          miracles: "Curas e visões místicas.",
+          history: "Fundador do Oratório, conhecido como 'santo da alegria' por sua jovialidade."
+        },
+        {
+          name: "Santa Verônica Giuliani",
+          birth: "27 de dezembro de 1660, Mercatello, Itália",
+          death: "9 de julho de 1727, Città di Castello, Itália",
+          canonization: "26 de maio de 1839, por Papa Gregório XVI",
+          miracles: "Curas e estigmatização.",
+          history: "Clarissa capuchinha, teve visões e recebeu os estigmas."
+        }
+      ];
+
+      const curiosities = [
+        "São João Bosco usava malabarismos pra atrair jovens pra Igreja!",
+        "O escapulário de Nossa Senhora do Carmo é como um 'abraço' de Maria!",
+        "A Igreja tem mais de 2 bilhões de fiéis no mundo!",
+        "O Papa Francisco já foi porteiro de boate antes de ser padre!"
+      ];
+
+      const filteredTopics = topics.map(topic => ({
+        ...topic,
+        details: Array.isArray(topic.details) ? topic.details.filter(detail =>
+          detail.subtitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          detail.content.toLowerCase().includes(searchTerm.toLowerCase())
+        ) : (
+          topic.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          topic.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          topic.details.toLowerCase().includes(searchTerm.toLowerCase())
+        ) ? topic : null
+      })).filter(topic => topic && (!Array.isArray(topic.details) || topic.details.length > 0));
+
+      const filteredSaints = saints.filter(saint =>
+        saint.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        saint.history.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+
+      return (
+        <div className="container mx-auto p-4">
+          {/* Header */}
+          <header className="bg-blue-600 text-white p-4 rounded-lg shadow-lg mb-8">
+            <div className="flex justify-between items-center">
+              <h1 className="text-4xl md:text-5xl font-bold font-comic-neue animate-pulse">
+                Enciclopédia Católica Jovem
+              </h1>
+              <button
+                className="md:hidden text-2xl"
+                onClick={() => setIsMenuOpen(!isMenuOpen)}
+              >
+                ☰
+              </button>
+            </div>
+            <nav className={`mt-4 ${isMenuOpen ? 'block' : 'hidden'} md:block`}>
+              <div className="flex items-center mb-4">
+                <input
+                  type="text"
+                  placeholder="Pesquisar..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full p-2 rounded-l-lg text-gray-800 focus:outline-none"
+                />
+                <button className="bg-yellow-300 p-2 rounded-r-lg text-blue-800">🔍</button>
+              </div>
+              <ul className="flex flex-col md:flex-row gap-4">
+                {topics.map((topic, index) => (
+                  <li key={index}>
+                    <button
+                      className="hover:bg-yellow-300 hover:text-blue-800 p-2 rounded transition-all"
+                      onClick={() => {
+                        setSelectedTopic(index);
+                        setSelectedSaint(null);
+                        setIsMenuOpen(false);
+                      }}
+                    >
+                      {topic.title}
+                    </button>
+                  </li>
+                ))}
+                <li>
+                  <button
+                    className="hover:bg-yellow-300 hover:text-blue-800 p-2 rounded transition-all"
+                    onClick={() => {
+                      setSelectedTopic(null);
+                      setSelectedSaint(null);
+                      setIsMenuOpen(false);
+                    }}
+                  >
+                    Santos
+                  </button>
+                </li>
+              </ul>
+            </nav>
+          </header>
+
+          {/* Intro */}
+          <section className="text-center mb-12">
+            <p className="text-lg md:text-xl text-gray-700 font-comic-neue">
+              Bem-vindo à Enciclopédia Católica Jovem! Aprenda sobre a fé católica de um jeito leve e divertido. Use a lupa para buscar ou clique nos cards e no menu para explorar!
+            </p>
+          </section>
+
+          {/* Search Results */}
+          {searchTerm && (
+            <section className="mb-12">
+              <h2 className="text-3xl font-bold text-center text-blue-700 font-comic-neue mb-4">
+                Resultados da Pesquisa
+              </h2>
+              {filteredTopics.length === 0 && filteredSaints.length === 0 ? (
+                <p className="text-center text-gray-600">Nenhum resultado encontrado.</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {filteredTopics.map((topic, index) => (
+                    topic && (
+                      <div
+                        key={`topic-${index}`}
+                        className="bg-white rounded-lg shadow-lg p-6 cursor-pointer hover:bg-yellow-200 transition-all transform hover:scale-105"
+                        onClick={() => {
+                          setSelectedTopic(topics.indexOf(topic));
+                          setSelectedSaint(null);
+                        }}
+                      >
+                        <h2 className="text-2xl font-semibold text-blue-800 font-comic-neue">{topic.title}</h2>
+                        <p className="text-gray-600 mt-2">{topic.description}</p>
+                        {selectedTopic === topics.indexOf(topic) && (
+                          <div className="mt-4 p-4 bg-blue-50 rounded-lg animate-fade-in">
+                            {Array.isArray(topic.details) ? (
+                              topic.details.map((detail, i) => (
+                                <div key={i} className="mb-4">
+                                  <h3 className="text-xl font-semibold text-blue-700">{detail.subtitle}</h3>
+                                  <p className="text-gray-800">{detail.content}</p>
+                                  {detail.subtitle === "Milagres Eucarísticos" && (
+                                    <div className="mt-2">
+                                      <p className="text-gray-600 italic">Imagens: Substitua os caminhos abaixo por imagens reais ao hospedar.</p>
+                                      <ul className="list-disc list-inside">
+                                        <li>Lanciano: hóstia transformada em carne (http://www.miracolieucaristici.org, 'lanciano.jpg')</li>
+                                        <li>Bolsena: hóstia sangrando (https://www.vaticannews.va, 'bolsena.jpg')</li>
+                                        <li>Buenos Aires: tecido cardíaco (http://www.therealpresence.org, 'buenosaires.jpg')</li>
+                                      </ul>
+                                    </div>
+                                  )}
+                                </div>
+                              ))
+                            ) : (
+                              <p className="text-gray-800">{topic.details}</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  ))}
+                  {filteredSaints.map((saint, index) => (
+                    <div
+                      key={`saint-${index}`}
+                      className="bg-white rounded-lg shadow-lg p-6 cursor-pointer hover:bg-green-200 transition-all transform hover:scale-105"
+                      onClick={() => {
+                        setSelectedSaint(saints.indexOf(saint));
+                        setSelectedTopic(null);
+                      }}
+                    >
+                      <h2 className="text-2xl font-semibold text-green-800 font-comic-neue">{saint.name}</h2>
+                      <p className="text-gray-600 mt-2">{saint.history.slice(0, 100)}...</p>
+                      {selectedSaint === saints.indexOf(saint) && (
+                        <div className="mt-4 p-4 bg-green-50 rounded-lg animate-fade-in">
+                          <p><strong>Nascimento:</strong> {saint.birth}</p>
+                          <p><strong>Falecimento:</strong> {saint.death}</p>
+                          <p><strong>Canonização:</strong> {saint.canonization}</p>
+                          <p><strong>Milagres:</strong> {saint.miracles}</p>
+                          <p><strong>História:</strong> {saint.history}</p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Topics Section */}
+          {!searchTerm && (
+            <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+              {topics.map((topic, index) => (
+                <div
+                  key={index}
+                  className="bg-white rounded-lg shadow-lg p-6 cursor-pointer hover:bg-yellow-200 transition-all transform hover:scale-105"
+                  onClick={() => {
+                    setSelectedTopic(selectedTopic === index ? null : index);
+                    setSelectedSaint(null);
+                  }}
+                >
+                  <h2 className="text-2xl font-semibold text-blue-800 font-comic-neue">{topic.title}</h2>
+                  <p className="text-gray-600 mt-2">{topic.description}</p>
+                  {selectedTopic === index && (
+                    <div className="mt-4 p-4 bg-blue-50 rounded-lg animate-fade-in">
+                      {Array.isArray(topic.details) ? (
+                        topic.details.map((detail, i) => (
+                          <div key={i} className="mb-4">
+                            <h3 className="text-xl font-semibold text-blue-700">{detail.subtitle}</h3>
+                            <p className="text-gray-800">{detail.content}</p>
+                            {detail.subtitle === "Milagres Eucarísticos" && (
+                              <div className="mt-2">
+                                <p className="text-gray-600 italic">Imagens: Substitua os caminhos abaixo por imagens reais ao hospedar.</p>
+                                <ul className="list-disc list-inside">
+                                  <li>Lanciano: hóstia transformada em carne (http://www.miracolieucaristici.org, 'lanciano.jpg')</li>
+                                  <li>Bolsena: hóstia sangrando (https://www.vaticannews.va, 'bolsena.jpg')</li>
+                                  <li>Buenos Aires: tecido cardíaco (http://www.therealpresence.org, 'buenosaires.jpg')</li>
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-gray-800">{topic.details}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+
+          {/* Saints Section */}
+          {!searchTerm && (
+            <section className="mb-12">
+              <h2 className="text-3xl font-bold text-center text-green-700 font-comic-neue mb-4">
+                Santos Notáveis
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {saints.map((saint, index) => (
+                  <div
+                    key={index}
+                    className="bg-white rounded-lg shadow-lg p-6 cursor-pointer hover:bg-green-200 transition-all transform hover:scale-105"
+                    onClick={() => {
+                      setSelectedSaint(selectedSaint === index ? null : index);
+                      setSelectedTopic(null);
+                    }}
+                  >
+                    <h2 className="text-2xl font-semibold text-green-800 font-comic-neue">{saint.name}</h2>
+                    <p className="text-gray-600 mt-2">{saint.history.slice(0, 100)}...</p>
+                    {selectedSaint === index && (
+                      <div className="mt-4 p-4 bg-green-50 rounded-lg animate-fade-in">
+                        <p><strong>Nascimento:</strong> {saint.birth}</p>
+                        <p><strong>Falecimento:</strong> {saint.death}</p>
+                        <p><strong>Canonização:</strong> {saint.canonization}</p>
+                        <p><strong>Milagres:</strong> {saint.miracles}</p>
+                        <p><strong>História:</strong> {saint.history}</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Curiosities Section */}
+          {!searchTerm && (
+            <section className="bg-green-50 p-6 rounded-lg shadow-lg">
+              <h2 className="text-3xl font-bold text-center text-green-700 font-comic-neue mb-4">
+                Curiosidades Rápidas
+              </h2>
+              <ul className="list-disc list-inside text-gray-700">
+                {curiosities.map((curiosity, index) => (
+                  <li key={index} className="mb-2">{curiosity}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap');
+    body {
+      font-family: 'Comic Neue', cursive;
+    }
+    .animate-pulse {
+      animation: pulse 2s infinite;
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.5s ease-in;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.8; }
+    }
+    @keyframes fadeIn {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</body>
+</html>
